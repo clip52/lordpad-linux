@@ -1103,7 +1103,16 @@ void LspClient::processIncoming(ServerEntry* srv)
 {
     // LSP framing: "Content-Length: N\r\n\r\n" + body. Parse incrementally;
     // a single read may yield zero, partial, or multiple complete messages.
+    //
+    // handleIncomingMessage() below dispatches arbitrary response callbacks. If
+    // one of them lets the event loop run (a modal dialog, say) and the server
+    // process exits in that window, onProcessFinished() deletes `srv` — and the
+    // next turn of this loop would touch freed memory. Re-validate against the
+    // map on every iteration instead of trusting the pointer.
+    const QString lang = srv->languageId;
     while (true) {
+        if (m_serversByLang.value(lang, nullptr) != srv) return;
+
         const int headerEnd = srv->buffer.indexOf("\r\n\r\n");
         if (headerEnd < 0) return; // header not yet complete
 

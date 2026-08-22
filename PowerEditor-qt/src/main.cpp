@@ -15,7 +15,7 @@ int main(int argc, char* argv[]) {
     QCoreApplication::setOrganizationName("clip52");
     QCoreApplication::setOrganizationDomain("github.com/clip52");
     QCoreApplication::setApplicationName("LordPad");
-    QCoreApplication::setApplicationVersion("0.9");
+    QCoreApplication::setApplicationVersion("0.9.1");
 
     // Window icon: prefer the icon theme (when installed via .desktop + hicolor),
     // fall back to the Qt resource so the running binary always has an icon

@@ -400,11 +400,26 @@ bool FindInFilesDialog::startRipgrep(const QString& folder, const QString& patte
     }
     args << QStringLiteral("--") << pattern << folder;
 
-    if (m_rgProc) { m_rgProc->kill(); m_rgProc->deleteLater(); m_rgProc = nullptr; }
+    // The previous run must be DISCONNECTED before it dies: kill() lets its
+    // finished() land later, and since the handlers act on m_rgProc rather than
+    // on the sender, the old process would tear down the new search — nulling
+    // m_rgProc under the new readyRead handler and ending the search early.
+    if (m_rgProc) {
+        disconnect(m_rgProc, nullptr, this, nullptr);
+        m_rgProc->kill();
+        m_rgProc->deleteLater();
+        m_rgProc = nullptr;
+    }
     m_rgBuf.clear();
-    m_rgProc = new QProcess(this);
-    connect(m_rgProc, &QProcess::readyReadStandardOutput, this, [this]() {
-        m_rgBuf += m_rgProc->readAllStandardOutput();
+
+    auto* proc = new QProcess(this);
+    m_rgProc = proc;
+
+    // Both handlers capture their own process and bail out if it is no longer
+    // the current one — second line of defence against a superseded search.
+    connect(proc, &QProcess::readyReadStandardOutput, this, [this, proc]() {
+        if (m_rgProc != proc) return;
+        m_rgBuf += proc->readAllStandardOutput();
         int nl;
         while ((nl = m_rgBuf.indexOf('\n')) >= 0) {
             QByteArray line = m_rgBuf.left(nl);
@@ -412,19 +427,21 @@ bool FindInFilesDialog::startRipgrep(const QString& folder, const QString& patte
             parseRipgrepLine(line);
         }
     });
-    connect(m_rgProc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
-            this, [this](int /*code*/, QProcess::ExitStatus /*st*/) {
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+            this, [this, proc](int /*code*/, QProcess::ExitStatus /*st*/) {
+                if (m_rgProc != proc) return;
                 // Drain any tail without trailing newline.
                 if (!m_rgBuf.isEmpty()) parseRipgrepLine(m_rgBuf);
                 m_rgBuf.clear();
-                m_rgProc->deleteLater();
                 m_rgProc = nullptr;
+                proc->deleteLater();
                 onSearchFinished();
             });
-    m_rgProc->start(rgPath, args);
-    if (!m_rgProc->waitForStarted(2000)) {
-        delete m_rgProc;
+    proc->start(rgPath, args);
+    if (!proc->waitForStarted(2000)) {
+        disconnect(proc, nullptr, this, nullptr);
         m_rgProc = nullptr;
+        proc->deleteLater();
         return false;
     }
     return true;

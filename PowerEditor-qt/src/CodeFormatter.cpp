@@ -14,6 +14,8 @@
 #include <QMessageBox>
 #include <QFileInfo>
 
+#include <memory>
+
 using namespace Scintilla;
 
 namespace {
@@ -245,25 +247,35 @@ void CodeFormatter::formatActiveEditor(ScintillaEdit* editor)
     proc->setProcessChannelMode(QProcess::SeparateChannels);
 
     // Buffer stdout incrementally; finished() drains the rest.
-    QByteArray* outBuf = new QByteArray();
+    // Refcounted on purpose: errorOccurred() and finished() can BOTH fire for a
+    // single run (a formatter killed by a signal emits Crashed *and* CrashExit),
+    // so a raw `delete` in each handler double-frees and corrupts the heap.
+    auto outBuf = std::make_shared<QByteArray>();
+    // Terminal-path guard: whichever of errorOccurred / finished / failed-start
+    // lands first reports the outcome; the rest become no-ops.
+    auto settled = std::make_shared<bool>(false);
+
     connect(proc, &QProcess::readyReadStandardOutput, this, [proc, outBuf]() {
         outBuf->append(proc->readAllStandardOutput());
     });
 
     connect(proc, &QProcess::errorOccurred, this,
-            [this, proc, outBuf, spec](QProcess::ProcessError err) {
+            [this, proc, settled, spec](QProcess::ProcessError err) {
         Q_UNUSED(err);
+        if (*settled) return;
+        *settled = true;
         const QString msg = tr("Falha ao executar '%1': %2")
                                 .arg(spec.tool, proc->errorString());
         QMessageBox::warning(nullptr, tr("Formatar Código"), msg);
         emit formatFailed(spec.tool, msg);
-        delete outBuf;
         proc->deleteLater();
     });
 
     connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
-            this, [this, proc, outBuf, spec, editorGuard, wholeDoc]
+            this, [this, proc, outBuf, settled, spec, editorGuard, wholeDoc]
                   (int code, QProcess::ExitStatus status) {
+        if (*settled) return;
+        *settled = true;
         outBuf->append(proc->readAllStandardOutput());
         const QByteArray err = proc->readAllStandardError();
 
@@ -281,18 +293,21 @@ void CodeFormatter::formatActiveEditor(ScintillaEdit* editor)
             emit formatFailed(spec.tool, tr("Editor foi destruído antes do término."));
         }
 
-        delete outBuf;
         proc->deleteLater();
     });
 
     proc->start();
     if (!proc->waitForStarted(3000)) {
-        const QString msg = tr("Não foi possível iniciar '%1': %2")
-                                .arg(spec.tool, proc->errorString());
-        QMessageBox::warning(nullptr, tr("Formatar Código"), msg);
-        emit formatFailed(spec.tool, msg);
-        delete outBuf;
-        proc->deleteLater();
+        // errorOccurred() normally already fired from *inside* waitForStarted();
+        // `settled` keeps this branch from reporting (and freeing) a second time.
+        if (!*settled) {
+            *settled = true;
+            const QString msg = tr("Não foi possível iniciar '%1': %2")
+                                    .arg(spec.tool, proc->errorString());
+            QMessageBox::warning(nullptr, tr("Formatar Código"), msg);
+            emit formatFailed(spec.tool, msg);
+            proc->deleteLater();
+        }
         return;
     }
 
