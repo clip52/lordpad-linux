@@ -400,10 +400,18 @@ bool FindInFilesDialog::startRipgrep(const QString& folder, const QString& patte
     }
     args << QStringLiteral("--") << pattern << folder;
 
-    // The previous run must be DISCONNECTED before it dies: kill() lets its
-    // finished() land later, and since the handlers act on m_rgProc rather than
-    // on the sender, the old process would tear down the new search — nulling
-    // m_rgProc under the new readyRead handler and ending the search early.
+    // Defence in depth: with the current UI this branch is unreachable. Verified
+    // under ASan — onSearch() bails on `if (m_running) return;`, setSearchingUi()
+    // disables the pattern field and the Search button while a run is in flight,
+    // onStop() does not clear m_running, and m_running only falls inside
+    // onSearchFinished(), which runs from the finished() handler itself. By the
+    // time a new search may start, the previous process has already been
+    // deleteLater()'d and m_rgProc is null.
+    //
+    // The teardown stays because it is what the invariant costs: were a future
+    // caller to bypass that guard, kill() alone would let the old finished()
+    // land afterwards, and handlers keyed on m_rgProc rather than on the sender
+    // would tear down the *new* search.
     if (m_rgProc) {
         disconnect(m_rgProc, nullptr, this, nullptr);
         m_rgProc->kill();
