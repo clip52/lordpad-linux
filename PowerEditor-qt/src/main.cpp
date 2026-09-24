@@ -15,7 +15,7 @@ int main(int argc, char* argv[]) {
     QCoreApplication::setOrganizationName("clip52");
     QCoreApplication::setOrganizationDomain("github.com/clip52");
     QCoreApplication::setApplicationName("LordPad");
-    QCoreApplication::setApplicationVersion("0.9.1");
+    QCoreApplication::setApplicationVersion("0.9.2");
 
     // Window icon: prefer the icon theme (when installed via .desktop + hicolor),
     // fall back to the Qt resource so the running binary always has an icon
@@ -42,11 +42,14 @@ int main(int argc, char* argv[]) {
 
     ThemeManager::apply(&app, Settings::instance().darkTheme() ? AppTheme::Dark : AppTheme::Light);
 
-    MainWindow w;
-    w.show();
+    // Heap-allocated: MainWindow sets WA_DeleteOnClose, so Qt deletes it when
+    // the user closes the window. A stack object here would be freed by
+    // `delete` on close and abort with "free(): invalid size".
+    auto* w = new MainWindow;
+    w->show();
 
     const QStringList files = parser.positionalArguments();
-    for (const QString& f : files) w.openFile(f);
+    for (const QString& f : files) w->openFile(f);
 
     return app.exec();
 }
