@@ -27,6 +27,9 @@ signals:
     void openFileRequested(const QString& filePath);
     void compareRequested(const QString& filePath);
 
+protected:
+    void keyPressEvent(QKeyEvent* event) override;
+
 private slots:
     void onRefresh();
     void onItemSelectionChanged();

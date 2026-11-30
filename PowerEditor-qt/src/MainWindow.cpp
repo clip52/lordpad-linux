@@ -661,6 +661,15 @@ MainWindow::MainWindow(QWidget* parent, Mode mode)
                 m_comparePanel->raise();
                 m_comparePanel->activateWindow();
             });
+    connect(m_fileBrowserPanel,  &FileBrowserPanel::openTerminalRequested,
+            this, [this](const QString& dirPath) {
+                if (m_terminalPanel) {
+                    m_terminalPanel->show();
+                    m_terminalPanel->raise();
+                    if (m_actToggleTerminal) m_actToggleTerminal->setChecked(true);
+                    m_terminalPanel->changeDirectory(dirPath);
+                }
+            });
 
     // Auto-save: emit-only; we save dirty named tabs on each tick.
     m_autoSave = new AutoSavePolicy(this);
@@ -1127,11 +1136,13 @@ void MainWindow::createMenus() {
     mView->addAction(m_actToggleLineNumbers);
     mView->addAction(m_actToggleWordWrap);
     mView->addSeparator();
-    mView->addAction(m_actSplitHorizontal);
-    mView->addAction(m_actSplitVertical);
-    mView->addAction(m_actUnsplit);
-    mView->addAction(m_actMoveTabToOtherGroup);
+    auto* mSplit = mView->addMenu(tr("&Divisão de Janela"));
+    mSplit->addAction(m_actSplitHorizontal);
+    mSplit->addAction(m_actSplitVertical);
+    mSplit->addAction(m_actUnsplit);
+    mSplit->addAction(m_actMoveTabToOtherGroup);
     mView->addSeparator();
+    auto* mSymbols = mView->addMenu(tr("&Símbolos e Guias"));
     auto mkV = [this](QMenu* m, const QString& t, const QKeySequence& sc, auto slot) {
         auto* a = m->addAction(t);
         if (!sc.isEmpty()) a->setShortcut(sc);
@@ -1139,9 +1150,9 @@ void MainWindow::createMenus() {
         connect(a, &QAction::triggered, this, slot);
         return a;
     };
-    auto* aWs = mkV(mView, tr("Show Whitespace"),     QKeySequence(),  &MainWindow::onViewToggleWhitespace);
-    auto* aEol = mkV(mView, tr("Show End of Line"),   QKeySequence(),  &MainWindow::onViewToggleEol);
-    auto* aIg = mkV(mView, tr("Show Indent Guides"),  QKeySequence(),  &MainWindow::onViewToggleIndentGuides);
+    auto* aWs = mkV(mSymbols, tr("Show Whitespace"),     QKeySequence(),  &MainWindow::onViewToggleWhitespace);
+    auto* aEol = mkV(mSymbols, tr("Show End of Line"),   QKeySequence(),  &MainWindow::onViewToggleEol);
+    auto* aIg = mkV(mSymbols, tr("Show Indent Guides"),  QKeySequence(),  &MainWindow::onViewToggleIndentGuides);
     if (m_whitespaceView) {
         aWs->setChecked(m_whitespaceView->isWhitespaceVisible());
         aEol->setChecked(m_whitespaceView->isEolVisible());
@@ -1408,14 +1419,15 @@ void MainWindow::createMenus() {
     addToggle(mPainel, tr("Exec output"),         m_execOutputPanel,    &MainWindow::onViewToggleExecOutput);
     addToggle(mPainel, tr("Terminal"),            m_terminalPanel,      &MainWindow::onViewToggleTerminal);
     mPainel->addSeparator();
-    addToggle(mPainel, tr("Cores / paleta"),      m_colorPalette,       &MainWindow::onViewToggleColorPalette);
-    addToggle(mPainel, tr("Imagem"),              m_imagePanel,         &MainWindow::onViewToggleImageViewer);
-    addToggle(mPainel, tr("Anotar imagem"),       m_imgAnnot,           &MainWindow::onViewToggleImgAnnot);
-    addToggle(mPainel, tr("Screenshot"),          m_screenshot,         &MainWindow::onViewToggleScreenshot);
-    addToggle(mPainel, tr("Mermaid"),             m_mermaidPanel,       &MainWindow::onViewToggleMermaid);
-    addToggle(mPainel, tr("Mind map"),            m_mindMap,            &MainWindow::onViewToggleMindMap);
-    addToggle(mPainel, tr("HTML preview"),        m_htmlPrev,           &MainWindow::onViewToggleHtmlPrev);
-    addToggle(mPainel, tr("Doc preview"),         m_docPreview,         &MainWindow::onViewToggleDocPreview);
+    auto* mVisual = mPainel->addMenu(tr("Visual / Mídia"));
+    addToggle(mVisual, tr("Cores / paleta"),      m_colorPalette,       &MainWindow::onViewToggleColorPalette);
+    addToggle(mVisual, tr("Imagem"),              m_imagePanel,         &MainWindow::onViewToggleImageViewer);
+    addToggle(mVisual, tr("Anotar imagem"),       m_imgAnnot,           &MainWindow::onViewToggleImgAnnot);
+    addToggle(mVisual, tr("Screenshot"),          m_screenshot,         &MainWindow::onViewToggleScreenshot);
+    addToggle(mVisual, tr("Mermaid"),             m_mermaidPanel,       &MainWindow::onViewToggleMermaid);
+    addToggle(mVisual, tr("Mind map"),            m_mindMap,            &MainWindow::onViewToggleMindMap);
+    addToggle(mVisual, tr("HTML preview"),        m_htmlPrev,           &MainWindow::onViewToggleHtmlPrev);
+    addToggle(mVisual, tr("Doc preview"),         m_docPreview,         &MainWindow::onViewToggleDocPreview);
     mPainel->addSeparator();
     addToggle(mPainel, tr("Code review"),         m_review,             &MainWindow::onViewToggleReview);
     addToggle(mPainel, tr("Code clones"),         m_codeClones,         &MainWindow::onViewToggleCodeClones);
@@ -1922,6 +1934,15 @@ void MainWindow::onFileQuickOpen() {
     if (!m_quickOpenDialog) {
         m_quickOpenDialog = new QuickOpenDialog(this);
         connect(m_quickOpenDialog, &QuickOpenDialog::fileSelected, this, &MainWindow::openFile);
+        connect(m_quickOpenDialog, &QuickOpenDialog::fileLineSelected, this, [this](const QString& path, int line) {
+            openFile(path);
+            if (auto* t = currentTab()) {
+                if (auto* sci = t->editor()) {
+                    sci->gotoLine(qMax(0, line - 1));
+                    sci->scrollCaret();
+                }
+            }
+        });
     }
     QStringList openTabs;
     const int n = m_multiView->tabCount();

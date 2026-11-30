@@ -31,6 +31,7 @@ public:
 
 signals:
     void fileSelected(const QString& fullPath);
+    void fileLineSelected(const QString& fullPath, int line);
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

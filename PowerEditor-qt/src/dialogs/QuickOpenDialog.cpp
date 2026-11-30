@@ -164,10 +164,27 @@ public:
 
     void setQuery(const QString& q)
     {
-        m_query = q.trimmed();
+        QString raw = q.trimmed();
+        int colonIdx = raw.lastIndexOf(':');
+        if (colonIdx >= 0) {
+            bool ok = false;
+            int line = raw.mid(colonIdx + 1).toInt(&ok);
+            if (ok) {
+                m_targetLine = line;
+                raw = raw.left(colonIdx).trimmed();
+            } else {
+                m_targetLine = 0;
+            }
+        } else {
+            m_targetLine = 0;
+        }
+
+        m_query = raw;
         invalidate();
         sort(0, Qt::DescendingOrder);
     }
+
+    int targetLine() const { return m_targetLine; }
 
 protected:
     bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override
@@ -215,6 +232,7 @@ protected:
 
 private:
     QString m_query;
+    int     m_targetLine = 0;
 };
 
 QuickOpenDialog::QuickOpenDialog(QWidget* parent)
@@ -234,7 +252,7 @@ QuickOpenDialog::QuickOpenDialog(QWidget* parent)
     layout->setSpacing(8);
 
     m_search = new QLineEdit(this);
-    m_search->setPlaceholderText(tr("Localizar arquivo por nome (use / para caminhos)..."));
+    m_search->setPlaceholderText(tr("Localizar arquivo por nome (use / para caminhos e :linha para ir direto)..."));
     m_search->setClearButtonEnabled(true);
     QFont searchFont = m_search->font();
     searchFont.setPointSize(11);
@@ -455,6 +473,7 @@ void QuickOpenDialog::onItemActivated()
 
 void QuickOpenDialog::triggerSelected()
 {
+    const int targetLine = m_proxy->targetLine();
     const QModelIndex cur = m_list->currentIndex();
     if (!cur.isValid()) {
         if (m_proxy->rowCount() > 0) {
@@ -462,7 +481,11 @@ void QuickOpenDialog::triggerSelected()
             const QString path = first.data(kRoleFullPath).toString();
             if (!path.isEmpty()) {
                 accept();
-                emit fileSelected(path);
+                if (targetLine > 0) {
+                    emit fileLineSelected(path, targetLine);
+                } else {
+                    emit fileSelected(path);
+                }
             }
         }
         return;
@@ -471,7 +494,11 @@ void QuickOpenDialog::triggerSelected()
     const QString path = cur.data(kRoleFullPath).toString();
     if (!path.isEmpty()) {
         accept();
-        emit fileSelected(path);
+        if (targetLine > 0) {
+            emit fileLineSelected(path, targetLine);
+        } else {
+            emit fileSelected(path);
+        }
     }
 }
 

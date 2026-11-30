@@ -41,6 +41,9 @@ public:
     // Send a line of text to the shell, appending '\n'.
     void sendLine(const QString& text);
 
+    // Navega para um diretório no terminal ativo (executa 'cd "..."').
+    void changeDirectory(const QString& dirPath);
+
     // Stop the shell process (best-effort SIGHUP).
     void stopShell();
 

@@ -19,6 +19,7 @@
 #include <QVBoxLayout>
 #include <QDir>
 #include <QFileInfo>
+#include <QKeyEvent>
 
 namespace {
 
@@ -93,13 +94,13 @@ GitDiffDialog::GitDiffDialog(const QString& anchorFilePath, QWidget* parent)
     bg->addButton(m_radioWorking);
     bg->addButton(m_radioStaged);
 
-    m_btnRefresh = new QPushButton(tr("Atualizar"), this);
+    m_btnRefresh = new QPushButton(tr("Atualizar (F5)"), this);
     m_btnRefresh->setIcon(QIcon::fromTheme("view-refresh"));
 
-    m_btnSideBySide = new QPushButton(tr("Comparar Lado a Lado"), this);
+    m_btnSideBySide = new QPushButton(tr("Comparar Lado a Lado (C)"), this);
     m_btnSideBySide->setIcon(QIcon::fromTheme("split-horizontal"));
 
-    m_btnStage = new QPushButton(tr("Alternar Stage"), this);
+    m_btnStage = new QPushButton(tr("Alternar Stage (Espaço)"), this);
 
     topBar->addWidget(m_radioWorking);
     topBar->addWidget(m_radioStaged);
@@ -169,6 +170,41 @@ void GitDiffDialog::onRefresh()
 void GitDiffDialog::onModeChanged()
 {
     rebuildFileList();
+}
+
+void GitDiffDialog::keyPressEvent(QKeyEvent* event)
+{
+    if (event->key() == Qt::Key_Space) {
+        onStageToggle();
+        event->accept();
+        return;
+    }
+    if (event->key() == Qt::Key_F5) {
+        onRefresh();
+        event->accept();
+        return;
+    }
+    if (event->key() == Qt::Key_C && !(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
+        onCompareSideBySide();
+        event->accept();
+        return;
+    }
+    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+        if (m_fileTree->hasFocus()) {
+            onItemDoubleClicked(m_fileTree->currentItem(), 0);
+            event->accept();
+            return;
+        }
+    }
+    if (event->key() == Qt::Key_Tab && !(event->modifiers() & Qt::ShiftModifier)) {
+        // Alterna entre Working Tree e Staged rapidamente
+        if (m_radioWorking->hasFocus() || m_radioStaged->hasFocus()) {
+            m_fileTree->setFocus();
+            event->accept();
+            return;
+        }
+    }
+    QDialog::keyPressEvent(event);
 }
 
 void GitDiffDialog::onItemSelectionChanged()

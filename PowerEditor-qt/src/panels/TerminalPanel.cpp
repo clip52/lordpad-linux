@@ -154,6 +154,12 @@ void TerminalPanel::sendLine(const QString& text)
     ::write(m_masterFd, buf.constData(), buf.size());
 }
 
+void TerminalPanel::changeDirectory(const QString& dirPath)
+{
+    if (dirPath.isEmpty()) return;
+    sendLine(QStringLiteral("cd \"%1\"").arg(dirPath));
+}
+
 void TerminalPanel::onSubmit()
 {
     const QString text = m_input->text();
