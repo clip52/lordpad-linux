@@ -138,6 +138,7 @@
 #include "dialogs/HexViewer.h"
 #include "dialogs/FindInFilesDialog.h"
 #include "dialogs/CommandPalette.h"
+#include "dialogs/QuickOpenDialog.h"
 #include "TabExtras.h"
 #include "UrlHyperlink.h"
 #include "CodeFormatter.h"
@@ -185,6 +186,8 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QCoreApplication>
+#include <QGuiApplication>
+#include <QStyleHints>
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -222,6 +225,7 @@ MainWindow::MainWindow(QWidget* parent, Mode mode)
       m_hexViewer(nullptr),
       m_findInFilesDialog(nullptr),
       m_commandPalette(nullptr),
+      m_quickOpenDialog(nullptr),
       m_functionListPanel(nullptr),
       m_documentMapPanel(nullptr),
       m_fileBrowserPanel(nullptr),
@@ -282,6 +286,14 @@ MainWindow::MainWindow(QWidget* parent, Mode mode)
         QIcon icon = QIcon::fromTheme(QStringLiteral("lordpad"));
         if (icon.isNull()) icon = QIcon(QStringLiteral(":/icons/lordpad.svg"));
         setWindowIcon(icon);
+    }
+
+    if (auto* hints = QGuiApplication::styleHints()) {
+        connect(hints, &QStyleHints::colorSchemeChanged, this, [this](Qt::ColorScheme) {
+            if (Settings::instance().themeMode() == ThemeMode::Auto) {
+                applyThemeToAllTabs();
+            }
+        });
     }
 
     createCentralWidget();
@@ -863,9 +875,10 @@ void MainWindow::createActions() {
         return a;
     };
 
-    m_actNew      = mk(tr("&New"),         QKeySequence::New,    &MainWindow::onFileNew);
-    m_actOpen     = mk(tr("&Open..."),     QKeySequence::Open,   &MainWindow::onFileOpen);
-    m_actSave     = mk(tr("&Save"),        QKeySequence::Save,   &MainWindow::onFileSave);
+    m_actNew       = mk(tr("&New"),                      QKeySequence::New,                  &MainWindow::onFileNew);
+    m_actOpen      = mk(tr("&Open..."),                  QKeySequence::Open,                 &MainWindow::onFileOpen);
+    m_actQuickOpen = mk(tr("Quick &Open (Fuzzy)..."),    QKeySequence(Qt::CTRL | Qt::Key_P), &MainWindow::onFileQuickOpen);
+    m_actSave      = mk(tr("&Save"),                     QKeySequence::Save,                 &MainWindow::onFileSave);
     m_actSaveAs   = mk(tr("Save &As..."),  QKeySequence::SaveAs, &MainWindow::onFileSaveAs);
     m_actClose    = mk(tr("&Close"),       QKeySequence::Close,  &MainWindow::onFileClose);
     m_actExit     = mk(tr("E&xit"),        QKeySequence::Quit,   &MainWindow::onFileExit);
@@ -883,16 +896,15 @@ void MainWindow::createActions() {
 
     m_themeGroup = new QActionGroup(this);
     m_themeGroup->setExclusive(true);
-    m_actThemeLight   = mk(tr("Theme: &Light"),   QKeySequence(), &MainWindow::onViewSetThemeLight);
-    m_actThemeDark    = mk(tr("Theme: &Dark"),    QKeySequence(), &MainWindow::onViewSetThemeDark);
-    m_actThemeDracula = mk(tr("Theme: D&racula"), QKeySequence(), &MainWindow::onViewSetThemeDracula);
-    for (auto* a : { m_actThemeLight, m_actThemeDark, m_actThemeDracula }) {
+    m_actThemeAuto    = mk(tr("Theme: &Auto (System)"), QKeySequence(), &MainWindow::onViewSetThemeAuto);
+    m_actThemeLight   = mk(tr("Theme: &Light"),         QKeySequence(), &MainWindow::onViewSetThemeLight);
+    m_actThemeDark    = mk(tr("Theme: &Dark"),          QKeySequence(), &MainWindow::onViewSetThemeDark);
+    m_actThemeDracula = mk(tr("Theme: D&racula"),       QKeySequence(), &MainWindow::onViewSetThemeDracula);
+    for (auto* a : { m_actThemeAuto, m_actThemeLight, m_actThemeDark, m_actThemeDracula }) {
         a->setCheckable(true);
         m_themeGroup->addAction(a);
     }
-    const auto savedTheme = Settings::instance().darkTheme() ? AppTheme::Dark : AppTheme::Light;
-    if (savedTheme == AppTheme::Dark) m_actThemeDark->setChecked(true);
-    else                               m_actThemeLight->setChecked(true);
+    syncThemeActions();
 
     m_actToggleLineNumbers = mk(tr("Show &Line Numbers"),  QKeySequence(), &MainWindow::onViewToggleLineNumbers);
     m_actToggleLineNumbers->setCheckable(true);
@@ -942,6 +954,7 @@ void MainWindow::createMenus() {
     auto* mFile = mb->addMenu(tr("&Arquivo"));
     mFile->addAction(m_actNew);
     mFile->addAction(m_actOpen);
+    mFile->addAction(m_actQuickOpen);
     auto mkF = [this](QMenu* m, const QString& t, const QKeySequence& sc, auto slot) {
         auto* a = m->addAction(t);
         if (!sc.isEmpty()) a->setShortcut(sc);
@@ -958,7 +971,7 @@ void MainWindow::createMenus() {
     mFile->addAction(m_actSaveAs);
     mkF(mFile, tr("&Reload from Disk"),  QKeySequence(),                       &MainWindow::onFileReloadFromDisk);
     mFile->addSeparator();
-    mkF(mFile, tr("&Print..."),          QKeySequence::Print,                  &MainWindow::onFilePrint);
+    mkF(mFile, tr("&Print..."),          QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_P), &MainWindow::onFilePrint);
     mkF(mFile, tr("Print Pre&view..."),  QKeySequence(),                       &MainWindow::onFilePrintPreview);
     mFile->addSeparator();
     auto* mWorkspace = mFile->addMenu(tr("&Workspace"));
@@ -1080,6 +1093,7 @@ void MainWindow::createMenus() {
 
     auto* mView = mb->addMenu(tr("E&xibir"));
     auto* mTheme = mView->addMenu(tr("&Tema"));
+    mTheme->addAction(m_actThemeAuto);
     mTheme->addAction(m_actThemeLight);
     mTheme->addAction(m_actThemeDark);
     mTheme->addAction(m_actThemeDracula);
@@ -1514,6 +1528,7 @@ void MainWindow::createToolBar() {
     // up automatically wherever the action appears (menu + toolbar share state).
     m_actNew      ->setIcon(themed("document-new",          QStyle::SP_FileIcon));
     m_actOpen     ->setIcon(themed("document-open",         QStyle::SP_DirOpenIcon));
+    m_actQuickOpen->setIcon(themed("edit-find",             QStyle::SP_FileDialogDetailedView));
     m_actSave     ->setIcon(themed("document-save",         QStyle::SP_DialogSaveButton));
     m_actSaveAs   ->setIcon(themed("document-save-as",      QStyle::SP_DialogSaveButton));
     m_actCut      ->setIcon(themed("edit-cut",              QStyle::SP_FileLinkIcon));
@@ -1530,6 +1545,7 @@ void MainWindow::createToolBar() {
 
     tb->addAction(m_actNew);
     tb->addAction(m_actOpen);
+    tb->addAction(m_actQuickOpen);
     tb->addAction(m_actSave);
     tb->addAction(m_actSaveAs);
     tb->addSeparator();
@@ -1793,8 +1809,10 @@ void MainWindow::applyThemeAndLexer(EditorTab* tab) {
 }
 
 void MainWindow::applyThemeToAllTabs() {
-    const auto theme = ThemeManager::current();
+    const auto mode = Settings::instance().themeMode();
+    const auto theme = ThemeManager::resolveTheme(mode);
     ThemeManager::apply(qApp, theme);
+    syncThemeActions();
     const int n = m_multiView->tabCount();
     for (int i = 0; i < n; ++i) {
         if (auto* t = tabAt(i)) applyThemeAndLexer(t);
@@ -1889,6 +1907,38 @@ void MainWindow::onFileOpen() {
     openFile(path);
 }
 
+void MainWindow::onFileQuickOpen() {
+    if (!m_quickOpenDialog) {
+        m_quickOpenDialog = new QuickOpenDialog(this);
+        connect(m_quickOpenDialog, &QuickOpenDialog::fileSelected, this, &MainWindow::openFile);
+    }
+    QStringList openTabs;
+    const int n = m_multiView->tabCount();
+    for (int i = 0; i < n; ++i) {
+        if (auto* t = tabAt(i)) {
+            if (!t->filePath().isEmpty()) openTabs << t->filePath();
+        }
+    }
+    QString root = m_fileBrowserPanel ? m_fileBrowserPanel->rootPath() : QString();
+    if (root.isEmpty() || root == QDir::homePath()) {
+        auto* cur = currentTab();
+        if (cur && !cur->filePath().isEmpty()) {
+            QDir dir = QFileInfo(cur->filePath()).dir();
+            QDir checkDir = dir;
+            while (!checkDir.isRoot()) {
+                if (checkDir.exists(QStringLiteral(".git"))) {
+                    dir = checkDir;
+                    break;
+                }
+                if (!checkDir.cdUp()) break;
+            }
+            root = dir.absolutePath();
+        }
+    }
+    if (root.isEmpty()) root = QDir::currentPath();
+    m_quickOpenDialog->present(root, openTabs, Settings::instance().recentFiles());
+}
+
 void MainWindow::openFile(const QString& path) {
     if (path.isEmpty()) return;
     int existing = findTabByPath(path);
@@ -1968,6 +2018,9 @@ void MainWindow::loadFileIntoTab(EditorTab* tab, const QString& path) {
         }
     }
 
+    if (m_fileBrowserPanel) {
+        m_fileBrowserPanel->setCurrentActiveFilePath(tab ? tab->filePath() : QString());
+    }
     updateWindowTitle();
     updateStatusBar();   // M8: refresh encoding/EOL/lang on load
 
@@ -2086,12 +2139,22 @@ void MainWindow::onSearchGoToLine() {
     dlg.exec();
 }
 
+void MainWindow::syncThemeActions() {
+    switch (Settings::instance().themeMode()) {
+        case ThemeMode::Auto:    m_actThemeAuto->setChecked(true); break;
+        case ThemeMode::Light:   m_actThemeLight->setChecked(true); break;
+        case ThemeMode::Dark:    m_actThemeDark->setChecked(true); break;
+        case ThemeMode::Dracula: m_actThemeDracula->setChecked(true); break;
+    }
+}
+
 // ---------------------------------------------------------------------------
 // View ops
 // ---------------------------------------------------------------------------
-void MainWindow::onViewSetThemeLight()   { ThemeManager::apply(qApp, AppTheme::Light);   Settings::instance().setDarkTheme(false); Settings::instance().save(); applyThemeToAllTabs(); }
-void MainWindow::onViewSetThemeDark()    { ThemeManager::apply(qApp, AppTheme::Dark);    Settings::instance().setDarkTheme(true);  Settings::instance().save(); applyThemeToAllTabs(); }
-void MainWindow::onViewSetThemeDracula() { ThemeManager::apply(qApp, AppTheme::Dracula); Settings::instance().setDarkTheme(true);  Settings::instance().save(); applyThemeToAllTabs(); }
+void MainWindow::onViewSetThemeAuto()    { Settings::instance().setThemeMode(ThemeMode::Auto);    Settings::instance().save(); applyThemeToAllTabs(); }
+void MainWindow::onViewSetThemeLight()   { Settings::instance().setThemeMode(ThemeMode::Light);   Settings::instance().save(); applyThemeToAllTabs(); }
+void MainWindow::onViewSetThemeDark()    { Settings::instance().setThemeMode(ThemeMode::Dark);    Settings::instance().save(); applyThemeToAllTabs(); }
+void MainWindow::onViewSetThemeDracula() { Settings::instance().setThemeMode(ThemeMode::Dracula); Settings::instance().save(); applyThemeToAllTabs(); }
 
 void MainWindow::onViewToggleLineNumbers() {
     Settings::instance().setShowLineNumbers(m_actToggleLineNumbers->isChecked());
@@ -2132,8 +2195,7 @@ void MainWindow::onToolsPreferences() {
     connect(&dlg, &PreferencesDialog::preferencesChanged, this, [this]{
         m_actToggleLineNumbers->setChecked(Settings::instance().showLineNumbers());
         m_actToggleWordWrap->setChecked(Settings::instance().wordWrap());
-        if (Settings::instance().darkTheme()) m_actThemeDark->setChecked(true);
-        else                                   m_actThemeLight->setChecked(true);
+        syncThemeActions();
         const int n = m_multiView->tabCount();
         for (int i = 0; i < n; ++i) applyEditorPreferences(tabAt(i));
         applyThemeToAllTabs();   // already iterates tabs to re-apply theme+lexer
@@ -2460,6 +2522,9 @@ void MainWindow::onMultiViewCurrentChanged(EditorTab* tab) {
     // M10: keep the git log panel pointed at the active file.
     if (m_gitLogPanel && m_gitLogPanel->isVisible())
         m_gitLogPanel->setAnchorFile(tab ? tab->filePath() : QString());
+    if (m_fileBrowserPanel) {
+        m_fileBrowserPanel->setCurrentActiveFilePath(tab ? tab->filePath() : QString());
+    }
     updateWindowTitle();
     updateStatusBar();
 }

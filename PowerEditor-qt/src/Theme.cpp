@@ -1,6 +1,8 @@
 #include "Theme.h"
 
 #include <QApplication>
+#include <QGuiApplication>
+#include <QStyleHints>
 #include <QPalette>
 #include <QFile>
 #include <QColor>
@@ -252,6 +254,27 @@ void applyToScintilla(ScintillaEdit* editor, AppTheme theme,
 AppTheme current()
 {
     return g_currentTheme;
+}
+
+bool isSystemDark()
+{
+    if (const auto* hints = QGuiApplication::styleHints()) {
+        return hints->colorScheme() == Qt::ColorScheme::Dark;
+    }
+    return false;
+}
+
+AppTheme resolveTheme(ThemeMode mode)
+{
+    switch (mode) {
+        case ThemeMode::Light:   return AppTheme::Light;
+        case ThemeMode::Dark:    return AppTheme::Dark;
+        case ThemeMode::Dracula: return AppTheme::Dracula;
+        case ThemeMode::Auto:
+        default:
+            // "Tema Automático: sempre Dracula" quando o sistema estiver no modo escuro
+            return isSystemDark() ? AppTheme::Dracula : AppTheme::Light;
+    }
 }
 
 } // namespace ThemeManager

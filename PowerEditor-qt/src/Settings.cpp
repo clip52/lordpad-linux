@@ -10,6 +10,7 @@ constexpr auto kKeyUseSpaces        = "editor/useSpaces";
 constexpr auto kKeyShowLineNumbers  = "editor/showLineNumbers";
 constexpr auto kKeyWordWrap         = "editor/wordWrap";
 constexpr auto kKeyDarkTheme        = "ui/darkTheme";
+constexpr auto kKeyThemeMode        = "ui/themeMode";
 constexpr auto kKeyRecentFiles      = "ui/recentFiles";
 constexpr auto kKeyWindowGeometry   = "ui/windowGeometry";
 constexpr auto kKeyWindowState      = "ui/windowState";
@@ -72,12 +73,41 @@ void Settings::setWordWrap(bool v) {
     m_settings.setValue(kKeyWordWrap, v);
 }
 
+ThemeMode Settings::themeMode() const {
+    if (m_settings.contains(kKeyThemeMode)) {
+        const QString s = m_settings.value(kKeyThemeMode).toString().toLower();
+        if (s == QStringLiteral("light"))   return ThemeMode::Light;
+        if (s == QStringLiteral("dark"))    return ThemeMode::Dark;
+        if (s == QStringLiteral("dracula")) return ThemeMode::Dracula;
+        if (s == QStringLiteral("auto"))    return ThemeMode::Auto;
+    }
+    if (m_settings.contains(kKeyDarkTheme)) {
+        return m_settings.value(kKeyDarkTheme).toBool() ? ThemeMode::Dracula : ThemeMode::Light;
+    }
+    return ThemeMode::Auto;
+}
+
+void Settings::setThemeMode(ThemeMode m) {
+    QString s;
+    switch (m) {
+        case ThemeMode::Light:   s = QStringLiteral("light"); break;
+        case ThemeMode::Dark:    s = QStringLiteral("dark"); break;
+        case ThemeMode::Dracula: s = QStringLiteral("dracula"); break;
+        case ThemeMode::Auto:
+        default:                 s = QStringLiteral("auto"); break;
+    }
+    m_settings.setValue(kKeyThemeMode, s);
+    m_settings.setValue(kKeyDarkTheme, (m == ThemeMode::Dark || m == ThemeMode::Dracula || (m == ThemeMode::Auto && ThemeManager::isSystemDark())));
+}
+
 bool Settings::darkTheme() const {
-    return m_settings.value(kKeyDarkTheme, false).toBool();
+    const auto m = themeMode();
+    if (m == ThemeMode::Auto) return ThemeManager::isSystemDark();
+    return m == ThemeMode::Dark || m == ThemeMode::Dracula;
 }
 
 void Settings::setDarkTheme(bool v) {
-    m_settings.setValue(kKeyDarkTheme, v);
+    setThemeMode(v ? ThemeMode::Dracula : ThemeMode::Light);
 }
 
 // Recent files ----------------------------------------------------------------

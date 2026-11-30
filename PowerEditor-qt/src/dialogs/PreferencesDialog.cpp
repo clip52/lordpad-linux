@@ -5,6 +5,7 @@
 #include <QFontComboBox>
 #include <QSpinBox>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QLabel>
 #include <QFormLayout>
 #include <QVBoxLayout>
@@ -20,7 +21,7 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     , m_fontSize(new QSpinBox(this))
     , m_tabWidth(new QSpinBox(this))
     , m_useSpaces(new QCheckBox(tr("Use spaces instead of tabs"), this))
-    , m_darkTheme(new QCheckBox(tr("Dark theme"), this))
+    , m_themeCombo(new QComboBox(this))
     , m_showLineNumbers(new QCheckBox(tr("Show line numbers"), this))
     , m_wordWrap(new QCheckBox(tr("Word wrap"), this))
     , m_buttons(nullptr)
@@ -29,6 +30,11 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
 
     m_fontSize->setRange(6, 32);
     m_tabWidth->setRange(1, 16);
+
+    m_themeCombo->addItem(tr("Automático (Sistema)"), static_cast<int>(ThemeMode::Auto));
+    m_themeCombo->addItem(tr("Dracula"),              static_cast<int>(ThemeMode::Dracula));
+    m_themeCombo->addItem(tr("Escuro"),               static_cast<int>(ThemeMode::Dark));
+    m_themeCombo->addItem(tr("Claro"),                static_cast<int>(ThemeMode::Light));
 
     auto* tabs = new QTabWidget(this);
 
@@ -39,7 +45,7 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     generalLayout->addRow(tr("Font size:"), m_fontSize);
     generalLayout->addRow(tr("Tab width:"), m_tabWidth);
     generalLayout->addRow(m_useSpaces);
-    generalLayout->addRow(m_darkTheme);
+    generalLayout->addRow(tr("Tema:"), m_themeCombo);
     tabs->addTab(generalTab, tr("General"));
 
     // ----- Editor tab -----
@@ -54,17 +60,16 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     auto* aboutTab = new QWidget(tabs);
     auto* aboutLayout = new QVBoxLayout(aboutTab);
 
-    auto* nameLabel = new QLabel(tr("notepadpp-qt"), aboutTab);
+    auto* nameLabel = new QLabel(tr("LordPad"), aboutTab);
     QFont nameFont = nameLabel->font();
     nameFont.setBold(true);
     nameFont.setPointSize(nameFont.pointSize() + 2);
     nameLabel->setFont(nameFont);
 
-    auto* versionLabel = new QLabel(tr("Version 0.1.0"), aboutTab);
+    auto* versionLabel = new QLabel(tr("Version 0.9.2"), aboutTab);
 
     auto* blurbLabel = new QLabel(
-        tr("notepadpp-qt \xe2\x80\x94 native Linux Qt6 port of Notepad++. "
-           "Foundation milestone."),
+        tr("LordPad \xe2\x80\x94 Editor de código nativo Linux Qt6."),
         aboutTab);
     blurbLabel->setWordWrap(true);
 
@@ -103,7 +108,8 @@ void PreferencesDialog::loadSettings()
     m_fontSize->setValue(s.fontSize());
     m_tabWidth->setValue(s.tabWidth());
     m_useSpaces->setChecked(s.useSpaces());
-    m_darkTheme->setChecked(s.darkTheme());
+    const int idx = m_themeCombo->findData(static_cast<int>(s.themeMode()));
+    if (idx >= 0) m_themeCombo->setCurrentIndex(idx);
     m_showLineNumbers->setChecked(s.showLineNumbers());
     m_wordWrap->setChecked(s.wordWrap());
 }
@@ -115,7 +121,8 @@ void PreferencesDialog::applySettings()
     s.setFontSize(m_fontSize->value());
     s.setTabWidth(m_tabWidth->value());
     s.setUseSpaces(m_useSpaces->isChecked());
-    s.setDarkTheme(m_darkTheme->isChecked());
+    const auto mode = static_cast<ThemeMode>(m_themeCombo->currentData().toInt());
+    s.setThemeMode(mode);
     s.setShowLineNumbers(m_showLineNumbers->isChecked());
     s.setWordWrap(m_wordWrap->isChecked());
     s.save();

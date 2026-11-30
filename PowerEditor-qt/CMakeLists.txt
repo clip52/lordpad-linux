@@ -309,6 +309,7 @@ set(APP_SOURCES
     src/dialogs/HexViewer.cpp
     src/dialogs/FindInFilesDialog.cpp
     src/dialogs/CommandPalette.cpp
+    src/dialogs/QuickOpenDialog.cpp
 )
 
 set(APP_HEADERS
@@ -482,6 +483,7 @@ set(APP_HEADERS
     src/dialogs/HexViewer.h
     src/dialogs/FindInFilesDialog.h
     src/dialogs/CommandPalette.h
+    src/dialogs/QuickOpenDialog.h
 )
 
 # Translations declared here; resource-bundling deferred until target exists.

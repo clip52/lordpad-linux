@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Theme.h"
+
 #include <QByteArray>
 #include <QSettings>
 #include <QString>
@@ -17,6 +19,7 @@ public:
     bool showLineNumbers() const;        void setShowLineNumbers(bool);
     bool wordWrap() const;               void setWordWrap(bool);
     bool darkTheme() const;              void setDarkTheme(bool);
+    ThemeMode themeMode() const;         void setThemeMode(ThemeMode);
 
     // Recent files (most recent first; capped at 10)
     QStringList recentFiles() const;

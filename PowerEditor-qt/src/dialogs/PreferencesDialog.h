@@ -5,6 +5,7 @@
 class QFontComboBox;
 class QSpinBox;
 class QCheckBox;
+class QComboBox;
 class QDialogButtonBox;
 
 class PreferencesDialog : public QDialog {
@@ -28,7 +29,7 @@ private:
     QSpinBox*      m_fontSize;
     QSpinBox*      m_tabWidth;
     QCheckBox*     m_useSpaces;
-    QCheckBox*     m_darkTheme;
+    QComboBox*     m_themeCombo;
 
     // Editor tab
     QCheckBox*     m_showLineNumbers;

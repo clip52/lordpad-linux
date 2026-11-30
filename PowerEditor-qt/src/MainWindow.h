@@ -103,6 +103,7 @@ class MarkdownPreviewPane;
 class HexViewer;
 class FindInFilesDialog;
 class CommandPalette;
+class QuickOpenDialog;
 class AutoSavePolicy;
 class SessionManager;
 class AutoCompleter;
@@ -169,6 +170,7 @@ protected:
 private slots:
     void onFileNew();
     void onFileOpen();
+    void onFileQuickOpen();
     void onFileSave();
     void onFileSaveAs();
     void onFileClose();
@@ -185,6 +187,7 @@ private slots:
     void onSearchReplace();
     void onSearchGoToLine();
 
+    void onViewSetThemeAuto();
     void onViewSetThemeLight();
     void onViewSetThemeDark();
     void onViewSetThemeDracula();
@@ -467,6 +470,7 @@ private:
     void createMenus();
     void createToolBar();
     void createStatusBar();
+    void syncThemeActions();
     void createCentralWidget();
 
     bool maybeSaveTab(EditorTab* tab);
@@ -494,6 +498,7 @@ private:
     HexViewer* m_hexViewer;
     FindInFilesDialog* m_findInFilesDialog;
     CommandPalette* m_commandPalette;
+    QuickOpenDialog* m_quickOpenDialog;
 
     // Dock panels
     FunctionListPanel* m_functionListPanel;
@@ -651,6 +656,7 @@ private:
     // File menu
     QAction* m_actNew;
     QAction* m_actOpen;
+    QAction* m_actQuickOpen;
     QAction* m_actSave;
     QAction* m_actSaveAs;
     QAction* m_actClose;
@@ -671,6 +677,7 @@ private:
     QAction* m_actGoToLine;
 
     // View menu
+    QAction* m_actThemeAuto;
     QAction* m_actThemeLight;
     QAction* m_actThemeDark;
     QAction* m_actThemeDracula;

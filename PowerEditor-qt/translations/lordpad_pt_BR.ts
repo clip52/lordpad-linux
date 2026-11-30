@@ -348,6 +348,7 @@
 <context>
     <name>MainWindow</name>
     <message><source>&amp;Theme</source><translation>&amp;Tema</translation></message>
+    <message><source>Theme: &amp;Auto (System)</source><translation>Tema: &amp;Automático (Sistema)</translation></message>
     <message><source>Theme: &amp;Light</source><translation>Tema: &amp;Claro</translation></message>
     <message><source>Theme: &amp;Dark</source><translation>Tema: &amp;Escuro</translation></message>
     <message><source>Theme: D&amp;racula</source><translation>Tema: D&amp;racula</translation></message>
@@ -363,6 +364,7 @@
     <message><source>&amp;Hex Viewer...</source><translation>Visualizador &amp;Hex...</translation></message>
     <message><source>Find in &amp;Files...</source><translation>Localizar em &amp;Arquivos...</translation></message>
     <message><source>Command &amp;Palette...</source><translation>&amp;Paleta de Comandos...</translation></message>
+    <message><source>Quick &amp;Open (Fuzzy)...</source><translation>Abertura &amp;Rápida (Fuzzy)...</translation></message>
     <message><source>&amp;Run Command...</source><translation>E&amp;xecutar Comando...</translation></message>
     <message><source>Function &amp;List Panel</source><translation>Painel de Lista de &amp;Funções</translation></message>
     <message><source>Document &amp;Map Panel</source><translation>Painel de &amp;Mapa do Documento</translation></message>

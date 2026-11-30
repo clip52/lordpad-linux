@@ -40,7 +40,8 @@ int main(int argc, char* argv[]) {
     parser.addPositionalArgument("files", "Files to open", "[files...]");
     parser.process(app);
 
-    ThemeManager::apply(&app, Settings::instance().darkTheme() ? AppTheme::Dark : AppTheme::Light);
+    const auto initialTheme = ThemeManager::resolveTheme(Settings::instance().themeMode());
+    ThemeManager::apply(&app, initialTheme);
 
     // Heap-allocated: MainWindow sets WA_DeleteOnClose, so Qt deletes it when
     // the user closes the window. A stack object here would be freed by

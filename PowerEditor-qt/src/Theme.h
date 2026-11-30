@@ -5,6 +5,7 @@ class QApplication;
 class ScintillaEdit;
 
 enum class AppTheme { Light, Dark, Dracula };
+enum class ThemeMode { Auto, Light, Dark, Dracula };
 
 namespace ThemeManager {
     void apply(QApplication* app, AppTheme theme);
@@ -17,4 +18,6 @@ namespace ThemeManager {
         applyToScintilla(editor, theme, QStringLiteral("Monospace"), 11);
     }
     AppTheme current();
+    bool isSystemDark();
+    AppTheme resolveTheme(ThemeMode mode);
 }
