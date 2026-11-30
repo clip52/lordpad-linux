@@ -310,6 +310,7 @@ set(APP_SOURCES
     src/dialogs/FindInFilesDialog.cpp
     src/dialogs/CommandPalette.cpp
     src/dialogs/QuickOpenDialog.cpp
+    src/dialogs/GitDiffDialog.cpp
 )
 
 set(APP_HEADERS
@@ -484,6 +485,7 @@ set(APP_HEADERS
     src/dialogs/FindInFilesDialog.h
     src/dialogs/CommandPalette.h
     src/dialogs/QuickOpenDialog.h
+    src/dialogs/GitDiffDialog.h
 )
 
 # Translations declared here; resource-bundling deferred until target exists.

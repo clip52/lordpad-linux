@@ -24,6 +24,7 @@ public:
 signals:
     void openFileRequested(const QString& path);
     void openTerminalRequested(const QString& dirPath);
+    void compareWithHeadRequested(const QString& filePath);
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

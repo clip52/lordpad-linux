@@ -128,6 +128,7 @@
 #include "dialogs/GitCommitDialog.h"
 #include "dialogs/GitBranchDialog.h"
 #include "dialogs/GitStashDialog.h"
+#include "dialogs/GitDiffDialog.h"
 #include "dialogs/FindReplaceDialog.h"
 #include "dialogs/GoToLineDialog.h"
 #include "dialogs/PreferencesDialog.h"
@@ -652,6 +653,14 @@ MainWindow::MainWindow(QWidget* parent, Mode mode)
             this, &MainWindow::onFunctionListGoto);
     connect(m_fileBrowserPanel,  &FileBrowserPanel::openFileRequested,
             this, &MainWindow::onFileBrowserOpenFile);
+    connect(m_fileBrowserPanel,  &FileBrowserPanel::compareWithHeadRequested,
+            this, [this](const QString& path) {
+                if (!m_comparePanel) m_comparePanel = new ComparePanel(this);
+                m_comparePanel->compareFileWithHead(path);
+                m_comparePanel->show();
+                m_comparePanel->raise();
+                m_comparePanel->activateWindow();
+            });
 
     // Auto-save: emit-only; we save dirty named tabs on each tick.
     m_autoSave = new AutoSavePolicy(this);
@@ -1341,6 +1350,8 @@ void MainWindow::createMenus() {
 
     // Git top-level.
     auto* mGitTop = mb->addMenu(tr("&Git"));
+    mkTop(mGitTop, tr("Diff / Alterações…"),  QKeySequence(QStringLiteral("Ctrl+Shift+D")), &MainWindow::onToolsGitDiff);
+    mkTop(mGitTop, tr("Comparar com HEAD"),   QKeySequence(), &MainWindow::onToolsGitDiffFile);
     mkTop(mGitTop, tr("Status (panel)"),     QKeySequence(), &MainWindow::onViewToggleGitLog);
     mkTop(mGitTop, tr("Blame da linha"),     QKeySequence(), &MainWindow::onToolsGitBlame);
     mkTop(mGitTop, tr("Commit…"),            QKeySequence(), &MainWindow::onToolsGitCommit);
@@ -3909,6 +3920,47 @@ void MainWindow::onToolsGitBlame() {
     const QString text = tr("%1  %2  %3\n%4")
                              .arg(shortSha, bl.authorDate, bl.author, bl.summary);
     QToolTip::showText(QCursor::pos(), text);
+}
+
+void MainWindow::onToolsGitDiff() {
+    auto* t = currentTab();
+    QString anchor = t ? t->filePath() : QString();
+    if (anchor.isEmpty() && m_fileBrowserPanel) {
+        anchor = m_fileBrowserPanel->rootPath();
+    }
+    if (anchor.isEmpty()) {
+        QMessageBox::information(this, tr("Git Diff"),
+            tr("Abra um arquivo ou pasta de um repositório git."));
+        return;
+    }
+
+    auto* dlg = new GitDiffDialog(anchor, this);
+    connect(dlg, &GitDiffDialog::openFileRequested, this, [this](const QString& path) {
+        openFile(path);
+    });
+    connect(dlg, &GitDiffDialog::compareRequested, this, [this](const QString& path) {
+        if (!m_comparePanel) m_comparePanel = new ComparePanel(this);
+        m_comparePanel->compareFileWithHead(path);
+        m_comparePanel->show();
+        m_comparePanel->raise();
+        m_comparePanel->activateWindow();
+    });
+    dlg->exec();
+    delete dlg;
+}
+
+void MainWindow::onToolsGitDiffFile() {
+    auto* t = currentTab();
+    if (!t || t->filePath().isEmpty()) {
+        QMessageBox::information(this, tr("Git Diff"),
+            tr("Abra um arquivo salvo para comparar com a versão HEAD."));
+        return;
+    }
+    if (!m_comparePanel) m_comparePanel = new ComparePanel(this);
+    m_comparePanel->compareFileWithHead(t->filePath());
+    m_comparePanel->show();
+    m_comparePanel->raise();
+    m_comparePanel->activateWindow();
 }
 
 void MainWindow::onToolsGitCommit() {

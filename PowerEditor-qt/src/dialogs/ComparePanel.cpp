@@ -1,4 +1,6 @@
 #include "ComparePanel.h"
+#include "../FileIO.h"
+#include "../GitOps.h"
 
 #include "ScintillaEdit.h"
 #include "ScintillaTypes.h"
@@ -225,6 +227,21 @@ void ComparePanel::setRight(const QString& title, const QString& utf8Text)
 
     if (m_hasLeft && m_hasRight) runDiff();
     else if (m_status)           m_status->setText(tr("Set both sides to compare"));
+}
+
+void ComparePanel::compareFileWithHead(const QString& filePath)
+{
+    auto r = FileIO::readFile(filePath);
+    if (!r.ok) return;
+    QString headContent;
+    QString err;
+    if (!GitOps::showHeadFile(filePath, headContent, &err)) {
+        if (m_status) m_status->setText(tr("Erro ao obter versão HEAD: %1").arg(err));
+        return;
+    }
+    setLeft(tr("HEAD: %1").arg(filePath), headContent);
+    setRight(tr("Trabalho atual: %1").arg(filePath), QString::fromUtf8(r.utf8));
+    setWindowTitle(tr("Comparar com Git HEAD: %1").arg(filePath));
 }
 
 // ---------------------------------------------------------------------------

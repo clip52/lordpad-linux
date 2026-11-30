@@ -45,6 +45,13 @@ bool log(const QString& filePath, int maxCount,
 bool showDiff(const QString& filePath, const QString& sha,
               QString& out, QString* outErr = nullptr);
 
+// `git diff` for an entire repo or a specific file path (staged or working tree).
+bool diff(const QString& filePath, const QString& targetPath, bool staged,
+          QString& out, QString* outErr = nullptr);
+
+// `git show HEAD:<relative-path>` — get the HEAD version of a file.
+bool showHeadFile(const QString& filePath, QString& out, QString* outErr = nullptr);
+
 // `git status --porcelain=v1` rows for the repo containing `filePath`.
 struct StatusRow {
     QString staged;       // 'M', 'A', 'D', 'R', '?', ' '

@@ -326,6 +326,8 @@ private slots:
     void onToolsSshConnect();
     void onToolsKeybindings();
     void onToolsGitBlame();
+    void onToolsGitDiff();
+    void onToolsGitDiffFile();
     void onToolsGitCommit();
     void onViewToggleGitLog();
 

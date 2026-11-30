@@ -13,6 +13,7 @@ public:
 
     void setLeft(const QString& title, const QString& utf8Text);
     void setRight(const QString& title, const QString& utf8Text);
+    void compareFileWithHead(const QString& filePath);
     void runDiff();   // re-compute diff and re-mark both sides
 
 private:

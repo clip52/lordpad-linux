@@ -1,6 +1,7 @@
 #include "GitOps.h"
 
 #include <QDateTime>
+#include <QDir>
 #include <QFileInfo>
 #include <QProcess>
 #include <QTimeZone>
@@ -139,6 +140,50 @@ bool showDiff(const QString& filePath, const QString& sha, QString& out, QString
                        QStringLiteral("--no-color"),
                        QStringLiteral("--patch"),
                        sha },
+               &bytesOut, &bytesErr) != 0) {
+        if (outErr) *outErr = QString::fromUtf8(bytesErr).trimmed();
+        return false;
+    }
+    out = QString::fromUtf8(bytesOut);
+    return true;
+}
+
+bool diff(const QString& filePath, const QString& targetPath, bool staged,
+          QString& out, QString* outErr)
+{
+    const QString root = repoRootFor(filePath);
+    if (root.isEmpty()) {
+        if (outErr) *outErr = QObject::tr("Arquivo não está em um repositório git.");
+        return false;
+    }
+    QStringList args = { QStringLiteral("diff"), QStringLiteral("--no-color") };
+    if (staged) {
+        args.append(QStringLiteral("--cached"));
+    }
+    if (!targetPath.isEmpty()) {
+        args.append(QStringLiteral("--"));
+        args.append(targetPath);
+    }
+    QByteArray bytesOut, bytesErr;
+    if (runGit(root, args, &bytesOut, &bytesErr) != 0) {
+        if (outErr) *outErr = QString::fromUtf8(bytesErr).trimmed();
+        return false;
+    }
+    out = QString::fromUtf8(bytesOut);
+    return true;
+}
+
+bool showHeadFile(const QString& filePath, QString& out, QString* outErr)
+{
+    const QString root = repoRootFor(filePath);
+    if (root.isEmpty()) {
+        if (outErr) *outErr = QObject::tr("Arquivo não está em um repositório git.");
+        return false;
+    }
+    // Make relative to repo root
+    QString rel = QDir(root).relativeFilePath(filePath);
+    QByteArray bytesOut, bytesErr;
+    if (runGit(root, { QStringLiteral("show"), QStringLiteral("HEAD:%1").arg(rel) },
                &bytesOut, &bytesErr) != 0) {
         if (outErr) *outErr = QString::fromUtf8(bytesErr).trimmed();
         return false;

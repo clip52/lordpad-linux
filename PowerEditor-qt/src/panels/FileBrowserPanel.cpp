@@ -313,6 +313,9 @@ void FileBrowserPanel::onCustomContextMenu(const QPoint& pos)
         menu.addAction(tr("Abrir"), this, [this, path]() {
             emit openFileRequested(path);
         });
+        menu.addAction(tr("Comparar com Git HEAD"), this, [this, path]() {
+            emit compareWithHeadRequested(path);
+        });
         menu.addSeparator();
     } else if (isDir && idx.isValid() && path != m_rootPath) {
         menu.addAction(tr("Definir como Raiz do Projeto"), this, [this, path]() {
