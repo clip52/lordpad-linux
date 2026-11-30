@@ -39,7 +39,7 @@ int main(int argc, char* argv[]) {
     QCoreApplication::setOrganizationName("clip52");
     QCoreApplication::setOrganizationDomain("github.com/clip52");
     QCoreApplication::setApplicationName("LordPad");
-    QCoreApplication::setApplicationVersion("0.9.2");
+    QCoreApplication::setApplicationVersion("0.9.3");
 
     QCommandLineParser parser;
     parser.setApplicationDescription("LordPad — editor de código nativo Linux Qt6");

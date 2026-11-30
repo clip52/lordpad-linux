@@ -66,7 +66,7 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     nameFont.setPointSize(nameFont.pointSize() + 2);
     nameLabel->setFont(nameFont);
 
-    auto* versionLabel = new QLabel(tr("Version 0.9.2"), aboutTab);
+    auto* versionLabel = new QLabel(tr("Version 0.9.3"), aboutTab);
 
     auto* blurbLabel = new QLabel(
         tr("LordPad \xe2\x80\x94 Editor de código nativo Linux Qt6."),
